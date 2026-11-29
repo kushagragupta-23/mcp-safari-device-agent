@@ -160,7 +160,7 @@ def create_device_auth_app(default_account: str = "Kushagra Gupta") -> FastAPI:
     <a id="verifyLink" href="/device" target="_blank" style="padding:10px 16px;border-radius:8px;background:#22c55e;color:#052e16;font-weight:700;text-decoration:none;">2. Open Verification Page</a>
     <button onclick="pollToken()" style="padding:10px 16px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#f8fafc;cursor:pointer;">3. Poll /oauth/token</button>
   </div>
-  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;font-size:13px;">Click "1. Start Device Flow" to generate a device code...</pre>
+  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;">Click "1. Start Device Flow" to generate a device code...</pre>
 </main>
 <script>
 let lastDeviceCode = '';

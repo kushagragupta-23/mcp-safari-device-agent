@@ -63,3 +63,17 @@ def test_safari_device_auth_and_mcp_gate(tmp_path: Path) -> None:
     )
     assert authed["result"]["account"] == "Kushagra Gupta"
     assert "src" in authed["result"]["entries"]
+
+    search_resp = json.loads(
+        mcp.handle_jsonrpc(
+            json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 3,
+                    "method": "tools/call",
+                    "params": {"name": "search_workspace", "arguments": {"query": "RFC 8628"}},
+                }
+            )
+        )
+    )
+    assert len(search_resp["result"]["matches"]) >= 1

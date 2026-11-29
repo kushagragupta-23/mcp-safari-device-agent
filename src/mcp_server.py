@@ -53,6 +53,12 @@ class ScopedMCPServer:
                 required_scope="read:projects",
                 handler=self._tool_check_auth,
             ),
+            "search_workspace": MCPToolSpec(
+                name="search_workspace",
+                description="Search repository source and docs for a keyword (path-safe).",
+                required_scope="read:projects",
+                handler=self._tool_search_workspace,
+            ),
         }
 
     def list_tools(self) -> List[Dict[str, str]]:
@@ -117,6 +123,30 @@ class ScopedMCPServer:
             "account": session.account_name if session else None,
             "scopes": session.scopes if session else [],
         }
+
+    def _tool_search_workspace(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        query = str(args.get("query", "")).strip()
+        if len(query) < 2:
+            raise ValueError("query must be at least 2 characters")
+        matches: List[Dict[str, object]] = []
+        q_low = query.lower()
+        for folder in ("src", "docs"):
+            base = self.workspace_root / folder
+            if not base.exists():
+                continue
+            for file_path in sorted(base.rglob("*")):
+                if not file_path.is_file() or file_path.suffix not in {".py", ".md", ".json"}:
+                    continue
+                for line_no, line in enumerate(file_path.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1):
+                    if q_low in line.lower():
+                        matches.append({
+                            "file": str(file_path.relative_to(self.workspace_root)),
+                            "line": line_no,
+                            "text": line.strip()[:160],
+                        })
+                        if len(matches) >= 15:
+                            return {"query": query, "matches": matches}
+        return {"query": query, "matches": matches}
 
     def handle_jsonrpc(self, request_json: str) -> str:
         """Handle standard MCP JSON-RPC 2.0 `tools/list` and `tools/call` frames."""

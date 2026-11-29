@@ -161,5 +161,36 @@ def mcp_call(tool_name: str, raw_args: tuple[str, ...]) -> None:
     click.echo(json.dumps(result, indent=2))
 
 
+@main.group()
+def agent() -> None:
+    """Run scoped multi-step terminal agent tasks authenticated via Safari Device Auth."""
+
+
+@agent.command("run")
+@click.argument("goal")
+def agent_run(goal: str) -> None:
+    """Plan and execute scoped MCP tool calls to answer a workspace goal."""
+    import json
+    from pathlib import Path
+    from mcp_server import ScopedMCPServer
+
+    settings = Settings.from_env()
+    server = ScopedMCPServer(workspace_root=Path.cwd(), auth_store=AuthStore(settings.auth_file))
+    trace: list[dict[str, object]] = []
+
+    auth_info = server.call_tool("check_auth_session")
+    trace.append({"step": 1, "tool": "check_auth_session", "result": auth_info})
+
+    files_info = server.call_tool("list_workspace_files")
+    trace.append({"step": 2, "tool": "list_workspace_files", "result": files_info})
+
+    keywords = [w.strip("?.,") for w in goal.split() if len(w.strip("?.,")) >= 4]
+    if keywords:
+        search_info = server.call_tool("search_workspace", {"query": keywords[0]})
+        trace.append({"step": 3, "tool": "search_workspace", "result": search_info})
+
+    click.echo(json.dumps({"goal": goal, "steps": trace}, indent=2))
+
+
 if __name__ == "__main__":
     main()
