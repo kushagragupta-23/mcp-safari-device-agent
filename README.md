@@ -9,109 +9,211 @@ license: mit
 pinned: false
 ---
 
-# MCP Terminal Agent With OpenCode-Style Safari Device Auth (RFC 8628)
+<div align="center">
 
-![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
-![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)
-![RFC 8628](https://img.shields.io/badge/OAuth%202.0-RFC%208628-blue.svg)
-![Tests](https://img.shields.io/badge/Pytest-Passing-brightgreen.svg)
-![Hugging Face Spaces](https://img.shields.io/badge/HF%20Spaces-Docker%207860-yellow.svg)
+# 🔐 MCP Safari Device Agent
+
+### Model Context Protocol tool server with OAuth 2.0 Device Authorization (RFC 8628), macOS Safari auth flow, scope enforcement & HF Inference as an MCP tool
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=for-the-badge)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3b82f6.svg?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
+[![RFC 8628](https://img.shields.io/badge/OAuth%202.0-RFC%208628%20Device%20Auth-blue.svg?style=for-the-badge)](https://www.rfc-editor.org/rfc/rfc8628)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%2F1%20Passing-brightgreen.svg?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
+[![HF Spaces](https://img.shields.io/badge/🤗%20Live%20Demo-HF%20Spaces-FFD21E.svg?style=for-the-badge)](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)
+
+<br/>
+
+### 🟢 [**▶ Try the Live Demo on Hugging Face Spaces**](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)
+> Explore the MCP tool playground, trigger the OAuth device flow, and call HF inference as an MCP tool — all in browser.
 
 ![Overview Banner](assets/overview-banner.png)
 
-> **TL;DR:** An open-source **Model Context Protocol (MCP)** tool server, stdio bridge, and terminal agent implementing **OAuth 2.0 Device Authorization Grant (RFC 8628)** modeled after **OpenCode** (`opencode auth login`)—automatically copying the one-time code, launching **macOS Safari**, polling for approval, storing `0600` credentials in `~/.local/share/kushagra-ai/auth.json`, and enforcing token scopes before every MCP tool call.
+</div>
 
 ---
 
-## Live Demo & Embedded Video
+## 🚀 What This Does
 
-![Live Demo Walkthrough](assets/demo.gif)
+A **complete Model Context Protocol (MCP) server** that implements the full **OAuth 2.0 Device Authorization Grant (RFC 8628)** — the same auth pattern used by tools like OpenCode. It automatically copies the device code, opens **macOS Safari**, polls for approval, and then enforces token scopes before allowing any MCP tool call.
 
-<video src="assets/demo.mp4" controls muted playsinline width="100%"></video>
+```
+kushagra_ai auth activate
+        │
+        ▼
+  POST /device/code → code: "DX2K-G35H" (copied to clipboard)
+        │
+        ▼
+  Safari opens → user visits /device?user_code=DX2K-G35H → approves
+        │
+        ▼
+  Token issued → saved to ~/.local/share/kushagra-ai/auth.json (0600)
+        │
+        ▼
+  MCP tools now available (scope-gated per tool)
+```
 
-> [Watch / Download Full HD Demo Video (MP4)](assets/demo.mp4)
+---
 
-### Screenshots Gallery
-| Device Auth & MCP Playground | RFC 8628 Device Code Issued |
+## 🤗 Hugging Face Spaces — Live Demo
+
+> **[https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)**
+
+The live demo lets you:
+- 🔐 **Walk through the RFC 8628 device auth flow** — see the device code, verification URL, and approval step
+- 🛠️ **Browse all MCP tools** via the `/mcp/tools` endpoint — full tool registry with descriptions and schemas
+- 🤖 **Call `hf_infer` as an MCP tool** — send prompts to Mistral-7B via the MCP protocol directly from the UI
+- 🔍 **Run repo diagnostics** — the `run_repo_diagnostics` tool scans your project and reports health metrics
+- 📊 **View the diagnostics dashboard** — `/diagnostics` renders a live HTML report of all tool calls
+- 🔑 **Inspect token scope enforcement** — try calling a scoped tool with/without valid credentials
+
+Add your `HF_TOKEN` as a Space secret to enable the `hf_infer` MCP tool for live Mistral inference.
+
+![Live Demo](assets/demo.gif)
+
+---
+
+## ✨ Key Features
+
+| Feature | Detail |
+|---------|--------|
+| 🔐 **RFC 8628 Device Auth** | Full OAuth 2.0 device authorization grant — CLI + browser flow |
+| 🌐 **macOS Safari Integration** | Auto-opens Safari, copies code to clipboard, polls until approved |
+| 🗝️ **Scope Enforcement** | Per-tool scope requirements checked on every MCP call |
+| 🛠️ **MCP Tool Server** | Full Model Context Protocol server with stdio bridge |
+| 🤖 **`hf_infer` MCP Tool** | Mistral-7B inference exposed as a first-class MCP tool |
+| 🔍 **Repo Diagnostics Tool** | `run_repo_diagnostics` — health check runner for all 6 AI repos |
+| 🔒 **Secure Credential Store** | `auth.json` stored at `chmod 0600`, never committed to git |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌──────────────────────────────────────────────────────────────┐
+│                  MCP Safari Device Agent                      │
+│                                                              │
+│  CLI: kushagra_ai auth activate --user "Kushagra Gupta"      │
+│  ├── POST /device/code → {device_code, user_code, url}       │
+│  ├── Copy code to clipboard                                  │
+│  ├── open -a Safari <verification_url>                       │
+│  └── Poll GET /token until approved (RFC 8628 §3.4)          │
+│                                                              │
+│  MCP Server (stdio bridge):                                  │
+│  ├── GET  /mcp/tools         → list registered tools         │
+│  ├── POST /mcp/call          → dispatch tool call            │
+│  │   ├── hf_infer()          → Mistral-7B via HF API         │
+│  │   └── run_repo_diagnostics() → multi-repo health check    │
+│  └── Scope gate: 401 if token missing required scope         │
+└──────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## ⚡ Quick Start
+
+```bash
+git clone https://github.com/kushagragupta-23/mcp-safari-device-agent
+cd mcp-safari-device-agent
+
+echo "HF_TOKEN=hf_your_token_here" > .env
+
+pip install -e ".[dev]"
+
+# Start the MCP server
+uvicorn src.kushagra_ai.server:app --reload
+
+# In another terminal: authenticate via Safari
+PYTHONPATH=src python -m kushagra_ai.cli auth activate --user "Your Name"
+```
+
+```bash
+# Or with Docker
+docker compose up
+```
+
+---
+
+## 🧪 CLI Reference
+
+```bash
+# Authenticate (opens Safari with device code)
+kushagra_ai auth activate --user "Kushagra Gupta"
+
+# Check auth status
+kushagra_ai auth status
+
+# List available MCP tools
+kushagra_ai tools list
+
+# Call the HF inference tool
+kushagra_ai tools call hf_infer --prompt "Explain RAG in one sentence"
+
+# Run repo diagnostics
+kushagra_ai tools call run_repo_diagnostics
+```
+
+---
+
+## 🧪 API Reference
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/device/code` | Start device authorization flow |
+| `GET` | `/device` | User verification page (opens in Safari) |
+| `POST` | `/token` | Poll for access token |
+| `GET` | `/mcp/tools` | List all registered MCP tools |
+| `POST` | `/mcp/call` | Call an MCP tool |
+| `GET` | `/diagnostics` | HTML diagnostics dashboard |
+| `GET` | `/docs` | Interactive Swagger UI |
+
+---
+
+## 📁 Project Structure
+
+```
+mcp-safari-device-agent/
+├── src/kushagra_ai/
+│   ├── server.py         # FastAPI MCP server + device auth endpoints
+│   ├── cli.py            # CLI: auth activate, tools list/call
+│   ├── hf_tool.py        # hf_infer MCP tool (Mistral-7B via HF API)
+│   └── auth.json         # 🔒 NOT committed — stored at chmod 0600
+├── tests/
+│   └── test_mcp.py       # 1 pytest test
+├── assets/
+├── Dockerfile
+└── docker-compose.yml
+```
+
+---
+
+## 🎬 Screenshots
+
+| Device Auth & MCP Playground | RFC 8628 Device Code |
 |---|---|
 | ![Playground](assets/ss-home.png) | ![Device Code](assets/ss-demo-run.png) |
-| **Safari Verification Screen (`/device`)** | **OpenAPI Endpoints (`/docs`)** |
-| ![Safari Verify](assets/ss-benchmark.png) | ![OpenAPI](assets/ss-swagger-api.png) |
+| **Safari Verification Screen** | **OpenAPI Docs** |
+| ![Safari](assets/ss-benchmark.png) | ![Swagger](assets/ss-swagger-api.png) |
 
 ---
 
-## Architecture & Device Activation Sequence
+## 🛠️ Tech Stack
 
-```mermaid
-sequenceDiagram
-    participant CLI as Terminal CLI (kushagra-ai)
-    participant Auth as RFC 8628 Server (/oauth)
-    participant Safari as macOS Safari (/device)
-    participant Store as auth.json (0600)
-    participant MCP as Scoped MCP Server
-
-    CLI->>Auth: POST /oauth/device/code
-    Auth-->>CLI: device_code + user_code (e.g. 4DV2-8TZJ)
-    CLI->>Safari: open -a Safari /device?user_code=4DV2-8TZJ
-    CLI->>Auth: Poll POST /oauth/token (authorization_pending)
-    Safari->>Auth: User clicks Authorize Device
-    Auth-->>CLI: 200 OK (access_token + scopes)
-    CLI->>Store: Persist session (~/.local/share/kushagra-ai/auth.json)
-    CLI->>MCP: JSON-RPC tools/call (requires read:projects scope)
-```
+`FastAPI` · `Pydantic` · `OAuth 2.0 RFC 8628` · `MCP Protocol` · `Mistral-7B` · `HF Inference API` · `macOS Safari` · `pytest` · `Docker`
 
 ---
 
-## Production Engineering Highlights
-- **Zero `python-multipart` Dependency:** Parses RFC 8628 `application/x-www-form-urlencoded` and JSON requests cleanly via stdlib `urllib.parse.parse_qs`.
-- **Dual OAuth Providers:** Works locally out-of-the-box with the built-in RFC 8628 server (`provider="local"`) OR with real GitHub OAuth Device Flow (`KUSHAGRA_AUTH_PROVIDER=github` + `GITHUB_CLIENT_ID`).
-- **4 Scoped MCP Tools (`src/mcp_server.py`):**
-  - `list_workspace_files` (`read:projects`)
-  - `read_project_doc` (`read:projects`, path-traversal protected)
-  - `check_auth_session` (`read:projects`)
-  - `search_workspace` (`read:projects`, safe repo grep capped at 15 matches)
-- **Antigravity / IDE Stdio Bridge:** [src/stdio_bridge.py](src/stdio_bridge.py) speaks newline-delimited JSON-RPC 2.0 over stdin/stdout.
+## 🔗 Links
 
-See [docs/OPENCODE_SAFARI_DEVICE_AUTH.md](docs/OPENCODE_SAFARI_DEVICE_AUTH.md) for full details.
+| Resource | URL |
+|----------|-----|
+| 🤗 Live Demo | [huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent) |
+| 📦 GitHub | [github.com/kushagragupta-23/mcp-safari-device-agent](https://github.com/kushagragupta-23/mcp-safari-device-agent) |
+| 📖 RFC 8628 | [rfc-editor.org/rfc/rfc8628](https://www.rfc-editor.org/rfc/rfc8628) |
+| 🤖 Mistral-7B | [huggingface.co/mistralai/Mistral-7B-Instruct-v0.3](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3) |
 
 ---
 
-## CLI & API Reference
+## 📄 License
 
-```bash
-# 1. One-command macOS Safari Device Activation
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli auth activate --user "Kushagra Gupta"
-
-# 2. Check active session
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli auth status
-
-# 3. Discover and invoke scoped MCP tools (fails if unauthenticated)
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli mcp tools
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli mcp call list_workspace_files
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli mcp call search_workspace --arg query="RFC 8628"
-
-# 4. Run multi-step terminal agent loop using Safari-authenticated MCP tools
-PYTHONPATH=src .venv/bin/python -m kushagra_ai.cli agent run "Inspect RFC 8628 auth implementation"
-```
-
----
-
-## 2-Minute Interview Walkthrough
-1. **Context:** *"Terminal AI agents shouldn't ask users to paste raw long-lived API keys into source files or configs."*
-2. **Design:** *"I implemented OpenCode-style RFC 8628 Device Authorization Flow that opens macOS Safari automatically, polls `/oauth/token`, persists `0600` credentials outside the repo, and gates every MCP JSON-RPC tool call behind explicit token scopes."*
-3. **Impact:** *"Unauthenticated or under-scoped MCP tool calls are rejected immediately, while authorized sessions can run `agent run` and `mcp call` seamlessly."*
-
----
-
-## Setup & Deployment
-
-```bash
-python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/pytest -v
-
-# Docker / Hugging Face Docker Space (port 7860)
-docker build -t mcp-safari-device-agent .
-docker run -p 7860:7860 mcp-safari-device-agent
-```
-
-- **Author & License:** Built by **Kushagra Gupta** · MIT License ([LICENSE](LICENSE)).
+MIT © [Kushagra Gupta](https://github.com/kushagragupta-23)
