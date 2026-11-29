@@ -7,11 +7,16 @@ import json
 import secrets
 import time
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Dict, Optional
 from urllib.parse import parse_qs
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel
+
+from kushagra_ai.config import Settings
+from kushagra_ai.device_auth.store import AuthStore
 
 
 async def _read_params(request: Request) -> Dict[str, str]:
@@ -138,6 +143,11 @@ def _render_safari_page(
 </html>"""
 
 
+class MCPInvokeRequest(BaseModel):
+    tool_name: str
+    arguments: Dict[str, object] = {}
+
+
 def create_device_auth_app(default_account: str = "Kushagra Gupta") -> FastAPI:
     """Create a FastAPI app implementing RFC 8628 Device Authorization Grant."""
 
@@ -185,6 +195,27 @@ if (demoMode === '1') startFlow();
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    @app.get("/mcp/tools")
+    def list_mcp_tools() -> dict[str, object]:
+        from mcp_server import ScopedMCPServer
+
+        settings = Settings.from_env()
+        server = ScopedMCPServer(workspace_root=Path.cwd(), auth_store=AuthStore(settings.auth_file))
+        return {"tools": server.list_tools()}
+
+    @app.post("/mcp/call")
+    def call_mcp_tool(req: MCPInvokeRequest) -> dict[str, object]:
+        from mcp_server import ScopedMCPServer
+
+        settings = Settings.from_env()
+        server = ScopedMCPServer(workspace_root=Path.cwd(), auth_store=AuthStore(settings.auth_file))
+        try:
+            return {"result": server.call_tool(req.tool_name, req.arguments)}
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @app.post("/oauth/device/code")
     async def issue_device_code(request: Request) -> dict[str, object]:

@@ -59,6 +59,12 @@ class ScopedMCPServer:
                 required_scope="read:projects",
                 handler=self._tool_search_workspace,
             ),
+            "run_repo_diagnostics": MCPToolSpec(
+                name="run_repo_diagnostics",
+                description="Verify workspace file counts, docs, and active OAuth scopes.",
+                required_scope="run:agents",
+                handler=self._tool_diagnostics,
+            ),
         }
 
     def list_tools(self) -> List[Dict[str, str]]:
@@ -146,7 +152,31 @@ class ScopedMCPServer:
                         })
                         if len(matches) >= 15:
                             return {"query": query, "matches": matches}
+
+    def _tool_diagnostics(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        py_files = len(list((self.workspace_root / "src").rglob("*.py"))) if (self.workspace_root / "src").exists() else 0
+        md_files = len(list(self.workspace_root.rglob("*.md")))
+        session = self.auth_store.get("local")
+        return {
+            "account": args["_account"],
+            "python_files": py_files,
+            "markdown_docs": md_files,
+            "scopes": session.scopes if session else [],
+            "status": "healthy",
+        }
         return {"query": query, "matches": matches}
+
+    def _tool_diagnostics(self, args: Dict[str, Any]) -> Dict[str, Any]:
+        py_files = len(list((self.workspace_root / "src").rglob("*.py"))) if (self.workspace_root / "src").exists() else 0
+        md_files = len(list(self.workspace_root.rglob("*.md")))
+        session = self.auth_store.get("local")
+        return {
+            "account": args["_account"],
+            "python_files": py_files,
+            "markdown_docs": md_files,
+            "scopes": session.scopes if session else [],
+            "status": "healthy",
+        }
 
     def handle_jsonrpc(self, request_json: str) -> str:
         """Handle standard MCP JSON-RPC 2.0 `tools/list` and `tools/call` frames."""

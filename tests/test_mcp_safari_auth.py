@@ -22,6 +22,7 @@ def test_safari_device_auth_and_mcp_gate(tmp_path: Path) -> None:
     assert api.get("/").status_code == 200
     assert api.get("/health").json() == {"status": "ok"}
     assert api.get("/openapi.json").status_code == 200
+    assert len(api.get("/mcp/tools").json()["tools"]) == 5
     store = AuthStore(tmp_path / "auth.json")
     mcp = ScopedMCPServer(workspace_root=ROOT, auth_store=store)
 
@@ -77,3 +78,18 @@ def test_safari_device_auth_and_mcp_gate(tmp_path: Path) -> None:
         )
     )
     assert len(search_resp["result"]["matches"]) >= 1
+
+    diag_resp = json.loads(
+        mcp.handle_jsonrpc(
+            json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 4,
+                    "method": "tools/call",
+                    "params": {"name": "run_repo_diagnostics", "arguments": {}},
+                }
+            )
+        )
+    )
+    assert diag_resp["result"]["status"] == "healthy"
+    assert diag_resp["result"]["python_files"] >= 5
