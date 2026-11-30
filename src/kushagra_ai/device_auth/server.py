@@ -388,112 +388,74 @@ def create_device_auth_app(default_account: str = "Kushagra Gupta") -> FastAPI:
   </div>
 
   <script>
-    // --- 3D Three.js Interactive Biometric Vault ---
-    const canvas = document.getElementById('bg-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // --- Interactive Logic (Registered Immediately) ---
+    window.lastDeviceCode = '';
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-    camera.position.z = 28;
-
-    // Outer gyro ring
-    const gyroGeo1 = new THREE.TorusGeometry(14, 0.12, 16, 100);
-    const gyroMat1 = new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.35 });
-    const gyro1 = new THREE.Mesh(gyroGeo1, gyroMat1);
-    scene.add(gyro1);
-
-    // Inner gyro ring
-    const gyroGeo2 = new THREE.TorusGeometry(10, 0.1, 16, 80);
-    const gyroMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.4 });
-    const gyro2 = new THREE.Mesh(gyroGeo2, gyroMat2);
-    gyro2.rotation.x = Math.PI / 2;
-    scene.add(gyro2);
-
-    // Central octagonal auth key vault
-    const octGeo = new THREE.OctahedronGeometry(6, 1);
-    const octMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.3 });
-    const oct = new THREE.Mesh(octGeo, octMat);
-    scene.add(oct);
-
-    let mouseX = 0, mouseY = 0;
-    window.addEventListener('mousemove', function(e) {
-      mouseX = (e.clientX - window.innerWidth / 2) * 0.0006;
-      mouseY = (e.clientY - window.innerHeight / 2) * 0.0006;
-    });
-
-    window.addEventListener('resize', function() {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    function animate() {
-      requestAnimationFrame(animate);
-      gyro1.rotation.y += 0.002 + mouseX * 0.04;
-      gyro1.rotation.x += 0.001;
-      gyro2.rotation.z += 0.003 + mouseY * 0.04;
-      oct.rotation.y -= 0.002;
-      renderer.render(scene, camera);
-    }
-    animate();
-
-    let lastDeviceCode = '';
-    async function startFlow(){
+    window.startFlow = async function() {
       const out = document.getElementById('out');
       const verifyLink = document.getElementById('verifyLink');
+      if (!out) return;
       out.textContent = '⏳ Requesting RFC 8628 device authorization code...';
       try {
         const body = new URLSearchParams({client_id: 'kushagra-ai-cli', scope: 'read:projects run:agents eval:write', account_name: 'Kushagra Gupta'});
         const r = await fetch('/oauth/device/code', {method: 'POST', body});
         const data = await r.json();
-        lastDeviceCode = data.device_code;
-        verifyLink.href = '/device?user_code=' + encodeURIComponent(data.user_code);
-        out.textContent = '🔑 RFC 8628 DEVICE CODE ISSUED:
-
-' + JSON.stringify(data, null, 2);
+        window.lastDeviceCode = data.device_code;
+        if (verifyLink) verifyLink.href = '/device?user_code=' + encodeURIComponent(data.user_code);
+        const lines = [
+          '🔑 RFC 8628 DEVICE CODE ISSUED:',
+          JSON.stringify(data, null, 2)
+        ];
+        out.textContent = lines.join('\\n');
       } catch (err) {
         out.textContent = '❌ Error: ' + err.message;
       }
-    }
+    };
 
-    async function pollToken(){
+    window.pollToken = async function() {
       const out = document.getElementById('out');
-      if (!lastDeviceCode) {
+      if (!out) return;
+      if (!window.lastDeviceCode) {
         out.textContent = '⚠️ Please click "1. Start Device Flow" first!';
         return;
       }
       out.textContent = '⏳ Polling /oauth/token for user authorization...';
       try {
-        const body = new URLSearchParams({grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: lastDeviceCode, client_id: 'kushagra-ai-cli'});
+        const body = new URLSearchParams({grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: window.lastDeviceCode, client_id: 'kushagra-ai-cli'});
         const r = await fetch('/oauth/token', {method: 'POST', body});
         const data = await r.json();
-        out.textContent = '🎫 TOKEN RESPONSE:
-
-' + JSON.stringify(data, null, 2);
+        const lines = [
+          '🎫 TOKEN RESPONSE:',
+          JSON.stringify(data, null, 2)
+        ];
+        out.textContent = lines.join('\\n');
       } catch (err) {
         out.textContent = '❌ Error: ' + err.message;
       }
-    }
+    };
 
-    async function listTools(){
+    window.listTools = async function() {
       const out = document.getElementById('out');
+      if (!out) return;
       out.textContent = '⏳ Querying MCP server tool registry...';
       try {
         const r = await fetch('/mcp/tools');
         const data = await r.json();
-        out.textContent = '🛠️ REGISTERED MCP TOOLS (MODEL CONTEXT PROTOCOL):
-
-' + JSON.stringify(data, null, 2);
-        if (data.tools) document.getElementById('tools-count').textContent = data.tools.length + ' Tools Active';
+        const lines = [
+          '🛠️ REGISTERED MCP TOOLS (MODEL CONTEXT PROTOCOL):',
+          JSON.stringify(data, null, 2)
+        ];
+        out.textContent = lines.join('\\n');
+        const countEl = document.getElementById('tools-count');
+        if (data.tools && countEl) countEl.textContent = data.tools.length + ' Tools Active';
       } catch (err) {
         out.textContent = '❌ Error: ' + err.message;
       }
-    }
+    };
 
-    async function runDiagnostics(){
+    window.runDiagnostics = async function() {
       const out = document.getElementById('out');
+      if (!out) return;
       out.textContent = '⏳ Dispatching run_repo_diagnostics tool via MCP protocol...';
       try {
         const r = await fetch('/mcp/call', {
@@ -502,13 +464,71 @@ def create_device_auth_app(default_account: str = "Kushagra Gupta") -> FastAPI:
           body: JSON.stringify({tool_name: 'run_repo_diagnostics', arguments: {}})
         });
         const data = await r.json();
-        out.textContent = '🔍 REPO HEALTH DIAGNOSTICS RESULT:
-
-' + JSON.stringify(data, null, 2);
+        const lines = [
+          '🔍 REPO HEALTH DIAGNOSTICS RESULT:',
+          JSON.stringify(data, null, 2)
+        ];
+        out.textContent = lines.join('\\n');
       } catch (err) {
         out.textContent = '❌ Error: ' + err.message;
       }
-    }
+    };
+
+    // --- 3D Three.js Interactive Biometric Vault (Safe Fallback) ---
+    (function init3D() {
+      try {
+        if (typeof THREE === 'undefined') return;
+        const canvas = document.getElementById('bg-canvas');
+        if (!canvas) return;
+        const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 28;
+
+        const gyroGeo1 = new THREE.TorusGeometry(14, 0.12, 16, 100);
+        const gyroMat1 = new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.35 });
+        const gyro1 = new THREE.Mesh(gyroGeo1, gyroMat1);
+        scene.add(gyro1);
+
+        const gyroGeo2 = new THREE.TorusGeometry(10, 0.1, 16, 80);
+        const gyroMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.4 });
+        const gyro2 = new THREE.Mesh(gyroGeo2, gyroMat2);
+        gyro2.rotation.x = Math.PI / 2;
+        scene.add(gyro2);
+
+        const octGeo = new THREE.OctahedronGeometry(6, 1);
+        const octMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.3 });
+        const oct = new THREE.Mesh(octGeo, octMat);
+        scene.add(oct);
+
+        let mouseX = 0, mouseY = 0;
+        window.addEventListener('mousemove', function(e) {
+          mouseX = (e.clientX - window.innerWidth / 2) * 0.0006;
+          mouseY = (e.clientY - window.innerHeight / 2) * 0.0006;
+        });
+
+        window.addEventListener('resize', function() {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        function animate() {
+          requestAnimationFrame(animate);
+          gyro1.rotation.y += 0.002 + mouseX * 0.04;
+          gyro1.rotation.x += 0.001;
+          gyro2.rotation.z += 0.003 + mouseY * 0.04;
+          oct.rotation.y -= 0.002;
+          renderer.render(scene, camera);
+        }
+        animate();
+      } catch (e) {
+        console.warn('3D biometric vault canvas fallback active:', e);
+      }
+    })();
   </script>
 </body>
 </html>""")
