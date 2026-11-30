@@ -15,16 +15,17 @@ pinned: false
 
 ### Model Context Protocol tool server with OAuth 2.0 Device Authorization (RFC 8628), macOS Safari auth flow, scope enforcement & HF Inference as an MCP tool
 
+[![CI](https://github.com/kushagragupta-23/mcp-safari-device-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/kushagragupta-23/mcp-safari-device-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e.svg?style=for-the-badge)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3b82f6.svg?style=for-the-badge&logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115%2B-009688.svg?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![RFC 8628](https://img.shields.io/badge/OAuth%202.0-RFC%208628%20Device%20Auth-blue.svg?style=for-the-badge)](https://www.rfc-editor.org/rfc/rfc8628)
 [![Tests Passing](https://img.shields.io/badge/Tests-1%2F1%20Passing-brightgreen.svg?style=for-the-badge&logo=pytest&logoColor=white)](tests/)
-[![HF Spaces](https://img.shields.io/badge/🤗%20Live%20Demo-HF%20Spaces-FFD21E.svg?style=for-the-badge)](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)
+[![HF Spaces](https://img.shields.io/badge/🤗%20Live%20Demo-HF%20Spaces-FFD21E.svg?style=for-the-badge)](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent)
 
 <br/>
 
-### 🟢 [**▶ Try the Live Demo on Hugging Face Spaces**](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)
+### 🟢 [**▶ Try the Live Demo on Hugging Face Spaces**](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent)
 > Explore the MCP tool playground, trigger the OAuth device flow, and call HF inference as an MCP tool — all in browser.
 
 ![Overview Banner](assets/overview-banner.png)
@@ -57,7 +58,7 @@ kushagra_ai auth activate
 
 ## 🤗 Hugging Face Spaces — Live Demo
 
-> **[https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent)**
+> **[https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent)**
 
 The live demo lets you:
 - 🔐 **Walk through the RFC 8628 device auth flow** — see the device code, verification URL, and approval step
@@ -197,6 +198,29 @@ mcp-safari-device-agent/
 
 ---
 
+
+---
+
+## 🧠 Engineering Decisions & Trade-offs (Systems Deep Dive)
+
+| Decision | Chosen Architecture | Alternative Considered | Why & Trade-off |
+|---|---|---|---|
+| **Authentication** | **OAuth 2.0 Device Auth Grant (RFC 8628)** | Hardcoded API keys in local config files | Raw API keys in configs risk accidental Git commits. Device flow provides short-lived, scope-gated tokens stored securely at `chmod 0600`. |
+| **Browser Integration** | **macOS Safari automatic launch** | Headless browser emulation | Opening the native Safari browser allows developers to use existing system sessions, password managers, and Touch ID biometrics. |
+| **Tool Execution** | **Model Context Protocol (MCP) tool server** | Custom proprietary RPC format | MCP is the open industry standard for AI tool integration, compatible with Claude Desktop, cursor, and custom LLM agents. |
+| **Permission Control** | **Per-tool scope gating** | Unrestricted tool access | Every MCP tool call is checked against token scopes, preventing prompt injection from executing unauthorized workspace modifications. |
+
+---
+
+## 🎯 2-Minute Interview Walkthrough (Show & Tell)
+
+If you are demonstrating this project in an engineering interview, follow this exact 4-step sequence:
+
+1. **Open the Live Demo**: Navigate to [huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent).
+2. **Demonstrate Device Flow**: Click "Generate Device Code" → see the user code `DX2K-G35H`, open Safari verification endpoint, and approve the session.
+3. **Browse Registered Tools**: Navigate to `/mcp/tools` to show the complete MCP registry with parameter schemas.
+4. **Execute Scoped MCP Tool**: Call `run_repo_diagnostics` and `hf_infer` via the MCP protocol interface and inspect the structured JSON-RPC responses.
+
 ## 🛠️ Tech Stack
 
 `FastAPI` · `Pydantic` · `OAuth 2.0 RFC 8628` · `MCP Protocol` · `Mistral-7B` · `HF Inference API` · `macOS Safari` · `pytest` · `Docker`
@@ -207,7 +231,7 @@ mcp-safari-device-agent/
 
 | Resource | URL |
 |----------|-----|
-| 🤗 Live Demo | [huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta-23/mcp-safari-device-agent) |
+| 🤗 Live Demo | [huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent) |
 | 📦 GitHub | [github.com/kushagragupta-23/mcp-safari-device-agent](https://github.com/kushagragupta-23/mcp-safari-device-agent) |
 | 📖 RFC 8628 | [rfc-editor.org/rfc/rfc8628](https://www.rfc-editor.org/rfc/rfc8628) |
 | 🤖 Mistral-7B | [huggingface.co/mistralai/Mistral-7B-Instruct-v0.3](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.3) |
