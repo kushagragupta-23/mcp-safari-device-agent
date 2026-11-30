@@ -28,7 +28,7 @@ pinned: false
 ### 🟢 [**▶ Try the Live Demo on Hugging Face Spaces**](https://huggingface.co/spaces/kushagragupta1998/mcp-safari-device-agent)
 > Explore the MCP tool playground, trigger the OAuth device flow, and call HF inference as an MCP tool — all in browser.
 
-![Overview Banner](assets/overview-banner.png)
+![Updated UI console](assets/ui-console.png)
 
 </div>
 
@@ -192,7 +192,7 @@ mcp-safari-device-agent/
 
 | Device Auth & MCP Playground | RFC 8628 Device Code |
 |---|---|
-| ![Playground](assets/ss-home.png) | ![Device Code](assets/ss-demo-run.png) |
+| ![Playground](assets/ui-console.png) | ![Device Code](assets/ss-demo-run.png) |
 | **Safari Verification Screen** | **OpenAPI Docs** |
 | ![Safari](assets/ss-benchmark.png) | ![Swagger](assets/ss-swagger-api.png) |
 
