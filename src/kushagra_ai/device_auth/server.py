@@ -157,40 +157,361 @@ def create_device_auth_app(default_account: str = "Kushagra Gupta") -> FastAPI:
 
     @app.get("/", response_class=HTMLResponse)
     def home() -> HTMLResponse:
-        return HTMLResponse(
-            """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MCP Agent &amp; Safari Device Auth (RFC 8628)</title></head>
-<body style="font-family:-apple-system,sans-serif;background:#020617;color:#f8fafc;margin:0;padding:32px;">
-<main style="max-width:860px;margin:auto;">
-  <h1 style="margin:0 0 6px;">MCP Terminal Agent &amp; Safari Device Auth (RFC 8628)</h1>
-  <p style="color:#94a3b8;margin-top:0;">OpenCode-style terminal + browser device activation flow for <strong>Kushagra Gupta</strong>.</p>
-  <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-    <button onclick="startFlow()" style="padding:10px 16px;border:none;border-radius:8px;background:#38bdf8;color:#082f49;font-weight:700;cursor:pointer;">1. Start Device Flow</button>
-    <a id="verifyLink" href="/device" target="_blank" style="padding:10px 16px;border-radius:8px;background:#22c55e;color:#052e16;font-weight:700;text-decoration:none;">2. Open Verification Page</a>
-    <button onclick="pollToken()" style="padding:10px 16px;border:1px solid #475569;border-radius:8px;background:#1e293b;color:#f8fafc;cursor:pointer;">3. Poll /oauth/token</button>
+        return HTMLResponse("""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MCP Agent &amp; Safari Device Auth · 3D Biometric Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg: #030712;
+      --card-bg: rgba(15, 23, 42, 0.78);
+      --card-border: rgba(99, 102, 241, 0.25);
+      --card-border-glow: rgba(99, 102, 241, 0.55);
+      --primary: #818cf8;
+      --primary-glow: rgba(129, 140, 248, 0.4);
+      --accent: #38bdf8;
+      --success: #10b981;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      min-height: 100vh;
+      position: relative;
+    }
+    #bg-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .app-container {
+      position: relative;
+      z-index: 10;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 40px 24px;
+    }
+    .glass-card {
+      background: var(--card-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 25px rgba(99, 102, 241, 0.12);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s, border-color 0.25s;
+      transform-style: preserve-3d;
+      margin-bottom: 24px;
+    }
+    .glass-card:hover {
+      border-color: var(--card-border-glow);
+      box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.9), 0 0 35px var(--primary-glow);
+    }
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 9999px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      color: var(--primary);
+      margin-bottom: 16px;
+    }
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      box-shadow: 0 0 10px var(--primary);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #c7d2fe 50%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 15px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .metrics-hud {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .metric-pill {
+      background: rgba(3, 7, 18, 0.6);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 14px;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .metric-pill .label { font-size: 12px; color: var(--text-muted); text-transform: uppercase; font-weight: 600; letter-spacing: 0.05em; }
+    .metric-pill .value { font-size: 20px; font-weight: 800; color: #f8fafc; font-family: 'JetBrains Mono', monospace; }
+    .metric-pill .value.indigo { color: var(--primary); }
+    .metric-pill .value.cyan { color: var(--accent); }
+    .metric-pill .value.green { color: var(--success); }
+    .presets-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .btn {
+      padding: 11px 20px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.15); }
+    .btn-indigo { background: linear-gradient(135deg, #6366f1 0%, #4338ca 100%); color: #ffffff; }
+    .btn-cyan { background: #0284c7; color: #ffffff; }
+    .btn-green { background: #10b981; color: #064e3b; }
+    .btn-gray { background: #1e293b; color: #f8fafc; border: 1px solid rgba(148,163,184,0.3); }
+    .result-display {
+      background: rgba(3, 7, 18, 0.88);
+      border: 1px solid rgba(99, 102, 241, 0.25);
+      border-radius: 14px;
+      padding: 22px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      line-height: 1.6;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 400px;
+      overflow-y: auto;
+    }
+    .footer-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 16px;
+      border-top: 1px solid rgba(148, 163, 184, 0.15);
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .footer-bar a { color: var(--primary); text-decoration: none; font-weight: 600; }
+    .footer-bar a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <canvas id="bg-canvas"></canvas>
+
+  <div class="app-container">
+    <div class="glass-card">
+      <div class="badge-pill">
+        <span class="pulse-dot"></span>
+        Model Context Protocol (MCP) · RFC 8628 OAuth 2.0 · macOS Safari Bridge
+      </div>
+      <h1>MCP Terminal Agent &amp; Safari Device Auth</h1>
+      <p class="subtitle">
+        OpenCode-style terminal &amp; browser OAuth 2.0 Device Authorization Grant with scope gating and MCP tool dispatching.
+      </p>
+
+      <div class="metrics-hud">
+        <div class="metric-pill">
+          <span class="label">OAuth Flow</span>
+          <span class="value indigo">RFC 8628 Grant</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Browser Target</span>
+          <span class="value cyan">macOS Safari</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Credential Security</span>
+          <span class="value green">chmod 0600</span>
+        </div>
+        <div class="metric-pill">
+          <span class="label">Active MCP Tools</span>
+          <span class="value indigo" id="tools-count">5 Tools</span>
+        </div>
+      </div>
+
+      <div class="presets-bar">
+        <button class="btn btn-indigo" onclick="startFlow()">🔐 1. Start Device Flow</button>
+        <a id="verifyLink" class="btn btn-green" href="/device" target="_blank">🧭 2. Open Safari Verification</a>
+        <button class="btn btn-gray" onclick="pollToken()">🔄 3. Poll /oauth/token</button>
+        <button class="btn btn-cyan" onclick="listTools()">🛠️ 4. List MCP Tools</button>
+        <button class="btn btn-gray" onclick="runDiagnostics()">🔍 5. Run Repo Diagnostics</button>
+      </div>
+
+      <div id="out" class="result-display">🔐 Click "1. Start Device Flow" to generate a one-time user code and initiate Safari authorization...</div>
+
+      <div class="footer-bar" style="margin-top: 24px;">
+        <span>Portfolio Project by <strong>Kushagra Gupta</strong></span>
+        <span>
+          <a href="/docs" target="_blank">OpenAPI Swagger</a> · 
+          <a href="https://github.com/kushagragupta-23/mcp-safari-device-agent" target="_blank">GitHub</a>
+        </span>
+      </div>
+    </div>
   </div>
-  <pre id="out" style="background:#0f172a;padding:16px;border-radius:10px;border:1px solid #1e293b;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:13px;">Click "1. Start Device Flow" to generate a device code...</pre>
-</main>
-<script>
-let lastDeviceCode = '';
-async function startFlow(){
-  const body = new URLSearchParams({client_id:'kushagra-ai-cli',scope:'read:projects run:agents eval:write',account_name:'Kushagra Gupta'});
-  const r = await fetch('/oauth/device/code',{method:'POST',body});
-  const data = await r.json();
-  lastDeviceCode = data.device_code;
-  verifyLink.href = '/device?user_code=' + encodeURIComponent(data.user_code);
-  out.textContent = JSON.stringify(data, null, 2);
-}
-async function pollToken(){
-  const body = new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:device_code',device_code:lastDeviceCode,client_id:'kushagra-ai-cli'});
-  const r = await fetch('/oauth/token',{method:'POST',body});
-  out.textContent = JSON.stringify(await r.json(), null, 2);
-}
-const demoMode = new URLSearchParams(location.search).get('demo');
-if (demoMode === '1') startFlow();
-</script></body></html>"""
-        )
+
+  <script>
+    // --- 3D Three.js Interactive Biometric Vault ---
+    const canvas = document.getElementById('bg-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.z = 28;
+
+    // Outer gyro ring
+    const gyroGeo1 = new THREE.TorusGeometry(14, 0.12, 16, 100);
+    const gyroMat1 = new THREE.MeshBasicMaterial({ color: 0x818cf8, wireframe: true, transparent: true, opacity: 0.35 });
+    const gyro1 = new THREE.Mesh(gyroGeo1, gyroMat1);
+    scene.add(gyro1);
+
+    // Inner gyro ring
+    const gyroGeo2 = new THREE.TorusGeometry(10, 0.1, 16, 80);
+    const gyroMat2 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.4 });
+    const gyro2 = new THREE.Mesh(gyroGeo2, gyroMat2);
+    gyro2.rotation.x = Math.PI / 2;
+    scene.add(gyro2);
+
+    // Central octagonal auth key vault
+    const octGeo = new THREE.OctahedronGeometry(6, 1);
+    const octMat = new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: true, transparent: true, opacity: 0.3 });
+    const oct = new THREE.Mesh(octGeo, octMat);
+    scene.add(oct);
+
+    let mouseX = 0, mouseY = 0;
+    window.addEventListener('mousemove', function(e) {
+      mouseX = (e.clientX - window.innerWidth / 2) * 0.0006;
+      mouseY = (e.clientY - window.innerHeight / 2) * 0.0006;
+    });
+
+    window.addEventListener('resize', function() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      gyro1.rotation.y += 0.002 + mouseX * 0.04;
+      gyro1.rotation.x += 0.001;
+      gyro2.rotation.z += 0.003 + mouseY * 0.04;
+      oct.rotation.y -= 0.002;
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    let lastDeviceCode = '';
+    async function startFlow(){
+      const out = document.getElementById('out');
+      const verifyLink = document.getElementById('verifyLink');
+      out.textContent = '⏳ Requesting RFC 8628 device authorization code...';
+      try {
+        const body = new URLSearchParams({client_id: 'kushagra-ai-cli', scope: 'read:projects run:agents eval:write', account_name: 'Kushagra Gupta'});
+        const r = await fetch('/oauth/device/code', {method: 'POST', body});
+        const data = await r.json();
+        lastDeviceCode = data.device_code;
+        verifyLink.href = '/device?user_code=' + encodeURIComponent(data.user_code);
+        out.textContent = '🔑 RFC 8628 DEVICE CODE ISSUED:
+
+' + JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = '❌ Error: ' + err.message;
+      }
+    }
+
+    async function pollToken(){
+      const out = document.getElementById('out');
+      if (!lastDeviceCode) {
+        out.textContent = '⚠️ Please click "1. Start Device Flow" first!';
+        return;
+      }
+      out.textContent = '⏳ Polling /oauth/token for user authorization...';
+      try {
+        const body = new URLSearchParams({grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: lastDeviceCode, client_id: 'kushagra-ai-cli'});
+        const r = await fetch('/oauth/token', {method: 'POST', body});
+        const data = await r.json();
+        out.textContent = '🎫 TOKEN RESPONSE:
+
+' + JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = '❌ Error: ' + err.message;
+      }
+    }
+
+    async function listTools(){
+      const out = document.getElementById('out');
+      out.textContent = '⏳ Querying MCP server tool registry...';
+      try {
+        const r = await fetch('/mcp/tools');
+        const data = await r.json();
+        out.textContent = '🛠️ REGISTERED MCP TOOLS (MODEL CONTEXT PROTOCOL):
+
+' + JSON.stringify(data, null, 2);
+        if (data.tools) document.getElementById('tools-count').textContent = data.tools.length + ' Tools Active';
+      } catch (err) {
+        out.textContent = '❌ Error: ' + err.message;
+      }
+    }
+
+    async function runDiagnostics(){
+      const out = document.getElementById('out');
+      out.textContent = '⏳ Dispatching run_repo_diagnostics tool via MCP protocol...';
+      try {
+        const r = await fetch('/mcp/call', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({tool_name: 'run_repo_diagnostics', arguments: {}})
+        });
+        const data = await r.json();
+        out.textContent = '🔍 REPO HEALTH DIAGNOSTICS RESULT:
+
+' + JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = '❌ Error: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>""")
 
     @app.get("/health")
     def health() -> dict[str, str]:
