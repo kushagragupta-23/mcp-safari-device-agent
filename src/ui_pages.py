@@ -81,4 +81,5 @@ $('start-btn').addEventListener('click',startFlow);$('poll-btn').addEventListene
         ],
         accent="#818cf8",
         accent_2="#38bdf8",
+        theme="mcp",
     )
